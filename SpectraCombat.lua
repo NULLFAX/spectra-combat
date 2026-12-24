@@ -1,5 +1,5 @@
 --[[
-	SPECTRA UI + BloxStrike Fix (ESP Clamp + FPS Aimbot)
+	SPECTRA UI + BloxStrike Deep Scan (ESP + Aimbot Fix)
 ]]
 
 local Players          = game:GetService("Players")
@@ -36,38 +36,37 @@ local W, H, SIDE = 520, 310, 126
 local State = {
 	ESP = {
 		Enabled = true,
-		TeamCheck = true,
+		Filter = "Enemy", -- "Enemy" | "All"
 		LimitDistance = true,
-		MaxDistance = 350,
+		MaxDistance = 450,
 		Box = true,
 		Name = true,
 		Weapon = true,
-		Chams = false, -- ปิด default กันจอดำ/ซ้อนในบางรอบ
+		Chams = false,
 		Color = Color3.fromRGB(235, 38, 70),
 		ItemColor = Color3.fromRGB(255, 200, 50),
 	},
 	Aimbot = {
 		Enabled = true,
 		MobileTrigger = "Always", -- "Always" | "HoldBtn" | "WhileTouch"
-		TeamCheck = true,
+		Filter = "Enemy", -- "Enemy" | "All"
 		VisibleCheck = false,
 		ShowFOV = true,
 		RainbowFOV = true,
-		FOV = 160,
-		Smoothness = 85,
+		FOV = 180,
+		Smoothness = 100,
 		TargetPart = "Head", -- "Head" | "UpperTorso" | "HumanoidRootPart"
-		Mode = "Hard Lock", -- "Smooth" | "Hard Lock"
+		Mode = "Hard Lock", -- "Hard Lock" | "Smooth"
 	},
 	Hitbox = {
 		Enabled = false,
-		TeamCheck = true,
 		Size = 5,
 		Transparency = 85,
 	},
 }
 
 local MobileAimHolding = false
-local MobileAimToggled = false
+local MobileAimToggled = true
 local ScreenTouching = false
 
 --==================== UTILS ====================--
@@ -143,9 +142,9 @@ local MobileToggle = New("TextButton", {
 
 local AimPad = New("TextButton", {
 	Name = "AimPad", Parent = Gui, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -18, .55, 0),
-	Size = UDim2.fromOffset(68, 68), BackgroundColor3 = T.Sidebar, BackgroundTransparency = .15,
-	TextColor3 = T.Text, Font = T.Bold, TextSize = 11, Text = "AIM\nOFF", AutoButtonColor = false, Active = true, ZIndex = 30,
-}, {Corner("full"), Stroke(T.Stroke, 2, .1)})
+	Size = UDim2.fromOffset(68, 68), BackgroundColor3 = T.Accent, BackgroundTransparency = .1,
+	TextColor3 = T.White, Font = T.Bold, TextSize = 11, Text = "AIM\nON", AutoButtonColor = false, Active = true, ZIndex = 30,
+}, {Corner("full"), Stroke(T.White, 2, .1)})
 
 local ESPContainer = New("Frame", {
 	Name = "ESPContainer", Parent = Gui, Size = UDim2.fromScale(1, 1),
@@ -170,7 +169,7 @@ local Main = New("Frame", {Parent = Holder, Size = UDim2.fromScale(1, 1), Backgr
 local Sidebar = New("Frame", {Parent = Main, Size = UDim2.new(0, SIDE, 1, 0), BackgroundColor3 = T.Sidebar, BorderSizePixel = 0})
 local LogoArea = New("Frame", {Parent = Sidebar, Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Active = true})
 Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 13), Size = UDim2.fromOffset(108, 16), RichText = true, Font = T.Bold, TextSize = 14, Text = '<font color="#EB2646">SPECTRA</font> UI'})
-Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(108, 12), Font = T.Medium, TextSize = 9, TextColor3 = T.Sub, Text = "BLOXSTRIKE FIX"})
+Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(108, 12), Font = T.Medium, TextSize = 9, TextColor3 = T.Sub, Text = "DEEP SCAN"})
 
 local TabHolder = New("Frame", {Parent = Sidebar, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 1, -68), BackgroundTransparency = 1})
 local Content = New("Frame", {Parent = Main, Position = UDim2.fromOffset(SIDE, 0), Size = UDim2.new(1, -SIDE, 1, 0), BackgroundTransparency = 1})
@@ -254,22 +253,23 @@ end
 
 local pVis = PagesMap["Visuals"]
 addToggle(pVis, "ESP Enabled", State.ESP.Enabled, function(v) State.ESP.Enabled = v end)
+addCycle(pVis, "ESP Filter", {"Enemy", "All"}, State.ESP.Filter, function(v) State.ESP.Filter = v end)
 addToggle(pVis, "ESP Box", State.ESP.Box, function(v) State.ESP.Box = v end)
 addToggle(pVis, "ESP Name & Dist", State.ESP.Name, function(v) State.ESP.Name = v end)
 addToggle(pVis, "ESP Held Weapon", State.ESP.Weapon, function(v) State.ESP.Weapon = v end)
 addToggle(pVis, "Highlight Chams", State.ESP.Chams, function(v) State.ESP.Chams = v end)
-addToggle(pVis, "Team Check", State.ESP.TeamCheck, function(v) State.ESP.TeamCheck = v end)
 
 local pCom = PagesMap["Combat"]
 addToggle(pCom, "Aimbot Enabled", State.Aimbot.Enabled, function(v) State.Aimbot.Enabled = v end)
+addCycle(pCom, "Aim Filter", {"Enemy", "All"}, State.Aimbot.Filter, function(v) State.Aimbot.Filter = v end)
 addCycle(pCom, "Aim Trigger", {"Always", "HoldBtn", "WhileTouch"}, State.Aimbot.MobileTrigger, function(v) State.Aimbot.MobileTrigger = v end)
 addCycle(pCom, "Lock Mode", {"Hard Lock", "Smooth"}, State.Aimbot.Mode, function(v) State.Aimbot.Mode = v end)
 addCycle(pCom, "Target Part", {"Head", "UpperTorso", "HumanoidRootPart"}, State.Aimbot.TargetPart, function(v) State.Aimbot.TargetPart = v end)
 addToggle(pCom, "Show FOV", State.Aimbot.ShowFOV, function(v) State.Aimbot.ShowFOV = v end)
 addToggle(pCom, "Rainbow FOV", State.Aimbot.RainbowFOV, function(v) State.Aimbot.RainbowFOV = v end)
 addToggle(pCom, "Vis Check", State.Aimbot.VisibleCheck, function(v) State.Aimbot.VisibleCheck = v end)
-addStepSlider(pCom, "FOV Radius", 40, 320, 20, State.Aimbot.FOV, "px", function(v) State.Aimbot.FOV = v end)
-addStepSlider(pCom, "Smoothness", 15, 100, 15, State.Aimbot.Smoothness, "%", function(v) State.Aimbot.Smoothness = v end)
+addStepSlider(pCom, "FOV Radius", 60, 420, 20, State.Aimbot.FOV, "px", function(v) State.Aimbot.FOV = v end)
+addStepSlider(pCom, "Smoothness", 20, 100, 20, State.Aimbot.Smoothness, "%", function(v) State.Aimbot.Smoothness = v end)
 addToggle(pCom, "Hitbox (Risky)", State.Hitbox.Enabled, function(v) State.Hitbox.Enabled = v end)
 addStepSlider(pCom, "Hitbox Size", 2, 16, 1, State.Hitbox.Size, "st", function(v) State.Hitbox.Size = v end)
 
@@ -300,12 +300,12 @@ local function makeDraggable(handle, target, onTap)
 
 	handle.InputBegan:Connect(function(input)
 		if activeInput then return end
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseButton1 then
 			activeInput = input; dragStart = input.Position; startPos = target.Position; moved = false
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input)
-		if input == activeInput and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
+		if input == activeInput and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType.MouseMovement) then
 			local delta = input.Position - dragStart
 			if delta.Magnitude > 12 then moved = true end
 			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
@@ -355,37 +355,64 @@ end)
 UserInputService.TouchStarted:Connect(function(_, gp) if not gp then ScreenTouching = true end end)
 UserInputService.TouchEnded:Connect(function() ScreenTouching = false end)
 
---==================== BLOXSTRIKE ENGINE ====================--
-local ESPMap = {}
-local SavedHitboxes = {}
-
-local function isEnemy(player, teamCheck)
-	if player == LocalPlayer then return false end
-	if teamCheck and LocalPlayer.Team and player.Team and LocalPlayer.Team == player.Team then return false end
-	return true
-end
-
-local function isValidChar(char)
-	if not char or char.Parent ~= Workspace then return false end
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	local root = char:FindFirstChild("HumanoidRootPart")
-	local head = char:FindFirstChild("Head")
-	if not hum or not root or not head then return false end
-	if hum.Health <= 0 then return false end
-	if (root.Position - head.Position).Magnitude > 12 then return false end
-	return true
-end
-
-local function ensureESP(player)
-	if ESPMap[player] then return ESPMap[player] end
+--==================== DEEP SCAN ENGINE ====================--
+local Slots = {}
+for i = 1, 24 do
 	local box = New("Frame", {Parent = ESPContainer, BackgroundTransparency = 1, Visible = false})
 	local st = Stroke(State.ESP.Color, 1.5, 0); if st and box then st.Parent = box end
 	local info = Label({Parent = ESPContainer, Size = UDim2.fromOffset(220, 18), TextXAlignment = Enum.TextXAlignment.Center, Font = T.Bold, TextSize = 12, TextStrokeTransparency = .25, Visible = false})
 	local item = Label({Parent = ESPContainer, Size = UDim2.fromOffset(240, 16), TextXAlignment = Enum.TextXAlignment.Center, Font = T.Medium, TextSize = 11, TextStrokeTransparency = .25, Visible = false})
-	local hl = Instance.new("Highlight"); hl.Name = "SpectraHighlight"; hl.FillTransparency = .7; hl.OutlineTransparency = 0; hl.Enabled = false
-	local rec = {Box = box, Stroke = st, Info = info, Item = item, Highlight = hl}
-	ESPMap[player] = rec
-	return rec
+	Slots[i] = {Box = box, Stroke = st, Info = info, Item = item}
+end
+
+local function isSameTeam(player)
+	if not player or player == LocalPlayer then return false end
+	if LocalPlayer.Team and player.Team and LocalPlayer.Team == player.Team then return true end
+	return false
+end
+
+local function collectTargets(filterMode)
+	local list = {}
+	local seen = {}
+	local myChar = LocalPlayer.Character
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer then
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
+			if char and hum and root and root:IsA("BasePart") and hum.Health > 0 then
+				local okTeam = (filterMode == "All") or (not isSameTeam(player))
+				if okTeam then
+					seen[char] = true
+					table.insert(list, {Name = player.DisplayName, Model = char, Root = root, Head = char:FindFirstChild("Head") or root, Team = player.Team})
+				end
+			end
+		end
+	end
+
+	-- สแกนเสริมใน Workspace เผื่อเกมเก็บโมเดลผู้เล่น/บอทแยกจาก player.Character
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("Model") and obj ~= myChar and not seen[obj] then
+			local hum = obj:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then
+				local root = obj:FindFirstChild("HumanoidRootPart") or obj:FindFirstChild("Torso") or obj:FindFirstChild("UpperTorso")
+				local head = obj:FindFirstChild("Head") or root
+				if root and root:IsA("BasePart") and head and head:IsA("BasePart") then
+					local matchedPlayer = Players:GetPlayerFromCharacter(obj)
+					if matchedPlayer ~= LocalPlayer then
+						local okTeam = (filterMode == "All") or (not matchedPlayer) or (not isSameTeam(matchedPlayer))
+						if okTeam then
+							seen[obj] = true
+							table.insert(list, {Name = matchedPlayer and matchedPlayer.DisplayName or obj.Name, Model = obj, Root = root, Head = head, Team = matchedPlayer and matchedPlayer.Team})
+						end
+					end
+				end
+			end
+		end
+	end
+
+	return list
 end
 
 local function isVisible(cam, targetPart, char)
@@ -399,32 +426,6 @@ local function isVisible(cam, targetPart, char)
 	return Workspace:Raycast(origin, targetPart.Position - origin, params) == nil
 end
 
-local function getAimTarget(cam, centerPos)
-	local best, bestDist = nil, State.Aimbot.FOV
-	for _, player in ipairs(Players:GetPlayers()) do
-		if isEnemy(player, State.Aimbot.TeamCheck) then
-			local char = player.Character
-			if isValidChar(char) then
-				local part = char:FindFirstChild(State.Aimbot.TargetPart)
-					or char:FindFirstChild("UpperTorso")
-					or char:FindFirstChild("HumanoidRootPart")
-				if part and part:IsA("BasePart") then
-					local sp, onScreen = cam:WorldToViewportPoint(part.Position)
-					if onScreen and sp.Z > 0 then
-						local d = (Vector2.new(sp.X, sp.Y) - centerPos).Magnitude
-						if d <= bestDist then
-							if (not State.Aimbot.VisibleCheck) or isVisible(cam, part, char) then
-								bestDist = d; best = part
-							end
-						end
-					end
-				end
-			end
-		end
-	end
-	return best
-end
-
 local function isAimActive()
 	if not State.Aimbot.Enabled then return false end
 	if State.Aimbot.MobileTrigger == "HoldBtn" then return MobileAimHolding or MobileAimToggled end
@@ -433,6 +434,9 @@ local function isAimActive()
 end
 
 local fovHue = 0
+local scanTimer = 0
+local cachedTargets = {}
+
 local function frameStep(dt)
 	pcall(function()
 		updateMobileScale()
@@ -456,86 +460,83 @@ local function frameStep(dt)
 			end
 		end
 
-		for _, player in ipairs(Players:GetPlayers()) do
-			local rec = ensureESP(player)
-			local char = player.Character
-			local show = State.ESP.Enabled and isValidChar(char) and isEnemy(player, State.ESP.TeamCheck)
+		scanTimer += dt
+		if scanTimer >= 0.35 then
+			scanTimer = 0
+			cachedTargets = collectTargets(State.ESP.Filter)
+		end
+
+		for i, slot in ipairs(Slots) do
+			local entry = cachedTargets[i]
+			local show = State.ESP.Enabled and entry and entry.Root and entry.Root.Parent
 			if not show then
-				rec.Box.Visible = false; rec.Info.Visible = false; rec.Item.Visible = false; rec.Highlight.Enabled = false
+				slot.Box.Visible = false; slot.Info.Visible = false; slot.Item.Visible = false
 			else
-				local root = char:FindFirstChild("HumanoidRootPart")
-				local dist = (root.Position - cam.CFrame.Position).Magnitude
+				local dist = (entry.Root.Position - cam.CFrame.Position).Magnitude
 				if State.ESP.LimitDistance and dist > State.ESP.MaxDistance then
-					rec.Box.Visible = false; rec.Info.Visible = false; rec.Item.Visible = false; rec.Highlight.Enabled = false
+					slot.Box.Visible = false; slot.Info.Visible = false; slot.Item.Visible = false
 				else
-					rec.Highlight.Enabled = State.ESP.Chams
-					if State.ESP.Chams then
-						rec.Highlight.Adornee = char; rec.Highlight.Parent = ESPContainer
-						rec.Highlight.FillColor = State.ESP.Color; rec.Highlight.OutlineColor = State.ESP.Color
-					end
-					local rs, onScreen = cam:WorldToViewportPoint(root.Position)
-					local topPt, topOk = cam:WorldToViewportPoint((root.CFrame * CFrame.new(0, 3.0, 0)).Position)
-					local botPt, botOk = cam:WorldToViewportPoint((root.CFrame * CFrame.new(0, -3.2, 0)).Position)
+					local rs, onScreen = cam:WorldToViewportPoint(entry.Root.Position)
+					local topPt, topOk = cam:WorldToViewportPoint((entry.Head.CFrame * CFrame.new(0, 1.1, 0)).Position)
+					local botPt, botOk = cam:WorldToViewportPoint((entry.Root.CFrame * CFrame.new(0, -3.1, 0)).Position)
 					if not onScreen or rs.Z <= 0 or not topOk or not botOk then
-						rec.Box.Visible = false; rec.Info.Visible = false; rec.Item.Visible = false
+						slot.Box.Visible = false; slot.Info.Visible = false; slot.Item.Visible = false
 					else
 						local h = math.clamp(math.abs(topPt.Y - botPt.Y), 16, 420)
 						local w = h * .55
 						local cx = math.clamp(rs.X, 0, vp.X)
 						local cy = math.clamp((topPt.Y + botPt.Y) * .5, 0, vp.Y)
 
-						rec.Box.Visible = State.ESP.Box
-						rec.Box.Position = UDim2.fromOffset(cx - w * .5, cy - h * .5)
-						rec.Box.Size = UDim2.fromOffset(w, h)
-						if rec.Stroke then rec.Stroke.Color = State.ESP.Color end
+						slot.Box.Visible = State.ESP.Box
+						slot.Box.Position = UDim2.fromOffset(cx - w * .5, cy - h * .5)
+						slot.Box.Size = UDim2.fromOffset(w, h)
+						if slot.Stroke then slot.Stroke.Color = State.ESP.Color end
 
-						rec.Info.Visible = State.ESP.Name
-						rec.Info.Position = UDim2.fromOffset(cx - 110, cy - h * .5 - 19)
-						rec.Info.Text = string.format("%s [%d]", player.DisplayName, math.floor(dist))
+						slot.Info.Visible = State.ESP.Name
+						slot.Info.Position = UDim2.fromOffset(cx - 110, cy - h * .5 - 19)
+						slot.Info.Text = string.format("%s [%d]", entry.Name, math.floor(dist))
 
 						local held = nil
-						for _, child in ipairs(char:GetChildren()) do
+						for _, child in ipairs(entry.Model:GetChildren()) do
 							if child:IsA("Tool") then held = child.Name; break end
 						end
-						rec.Item.Visible = State.ESP.Weapon
-						rec.Item.Position = UDim2.fromOffset(cx - 120, cy + h * .5 + 3)
-						rec.Item.Text = held and ("[" .. held .. "]") or "[Hands]"
-						rec.Item.TextColor3 = State.ESP.ItemColor
+						slot.Item.Visible = State.ESP.Weapon
+						slot.Item.Position = UDim2.fromOffset(cx - 120, cy + h * .5 + 3)
+						slot.Item.Text = held and ("[" .. held .. "]") or "[Hands]"
+						slot.Item.TextColor3 = State.ESP.ItemColor
 					end
 				end
 			end
 		end
 
 		if isAimActive() then
-			local target = getAimTarget(cam, center)
-			if target then
+			local aimTargets = (State.Aimbot.Filter == State.ESP.Filter) and cachedTargets or collectTargets(State.Aimbot.Filter)
+			local bestPart, bestModel, bestDist = nil, nil, State.Aimbot.FOV
+			for _, entry in ipairs(aimTargets) do
+				local part = entry.Model:FindFirstChild(State.Aimbot.TargetPart)
+					or entry.Model:FindFirstChild("UpperTorso")
+					or entry.Head
+					or entry.Root
+				if part and part:IsA("BasePart") then
+					local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+					if onScreen and sp.Z > 0 then
+						local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+						if d <= bestDist then
+							if (not State.Aimbot.VisibleCheck) or isVisible(cam, part, entry.Model) then
+								bestDist = d; bestPart = part; bestModel = entry.Model
+							end
+						end
+					end
+				end
+			end
+			if bestPart then
 				local cur = cam.CFrame
-				local goal = CFrame.lookAt(cur.Position, target.Position)
+				local goal = CFrame.lookAt(cur.Position, bestPart.Position)
 				if State.Aimbot.Mode == "Hard Lock" then
 					cam.CFrame = goal
 				else
-					local alpha = math.clamp((State.Aimbot.Smoothness / 100) * math.min(dt * 60, 2), .15, 1)
+					local alpha = math.clamp((State.Aimbot.Smoothness / 100) * math.min(dt * 60, 2), .2, 1)
 					cam.CFrame = cur:Lerp(goal, alpha)
-				end
-			end
-		end
-
-		for _, player in ipairs(Players:GetPlayers()) do
-			local char = player.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				if State.Hitbox.Enabled and isEnemy(player, State.Hitbox.TeamCheck) then
-					if not SavedHitboxes[root] then
-						SavedHitboxes[root] = {Size = root.Size, Transparency = root.Transparency, CanCollide = root.CanCollide}
-					end
-					local s = State.Hitbox.Size
-					root.Size = Vector3.new(s, s, s)
-					root.Transparency = State.Hitbox.Transparency / 100
-					root.CanCollide = false
-				elseif SavedHitboxes[root] then
-					local sv = SavedHitboxes[root]
-					root.Size = sv.Size; root.Transparency = sv.Transparency; root.CanCollide = sv.CanCollide
-					SavedHitboxes[root] = nil
 				end
 			end
 		end
@@ -543,7 +544,7 @@ local function frameStep(dt)
 end
 
 local bound = pcall(function()
-	RunService:BindToRenderStep("SpectraBloxStrikeLate", Enum.RenderPriority.Last.Value, frameStep)
+	RunService:BindToRenderStep("SpectraDeepScanLate", Enum.RenderPriority.Last.Value, frameStep)
 end)
 if not bound then
 	RunService.RenderStepped:Connect(frameStep)
