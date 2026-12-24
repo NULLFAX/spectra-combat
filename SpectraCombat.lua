@@ -1,6 +1,6 @@
 --[[
-	SPECTRA UI + Combat Suite (Safe Mobile Boot)
-	ตัด continue / ลด syntax เสี่ยง / กันสคริปต์ล้มทั้งไฟล์
+	SPECTRA UI + BloxStrike Profile (Mobile Compatible)
+	วางใน SpectraCombat.lua หรือ LocalScript
 ]]
 
 local Players          = game:GetService("Players")
@@ -35,37 +35,41 @@ local T = {
 local W, H, SIDE = 520, 310, 126
 local Conns = {}
 
+--==================== BLOXSTRIKE STATE ====================--
 local State = {
+	Profile = "BloxStrike",
 	ESP = {
-		Enabled = false,
+		Enabled = true,
 		TeamCheck = true,
 		LimitDistance = true,
-		MaxDistance = 600,
+		MaxDistance = 400,
 		Box = true,
 		Name = true,
 		Weapon = true,
-		IncludeBackpack = false,
+		IncludeBackpack = true,
 		Chams = true,
+		BombOrDropESP = true,
 		Color = Color3.fromRGB(235, 38, 70),
 		ItemColor = Color3.fromRGB(255, 200, 50),
+		DropColor = Color3.fromRGB(0, 220, 255),
 	},
 	Aimbot = {
 		Enabled = false,
-		MobileTrigger = "Always",
+		MobileTrigger = "HoldBtn", -- เหมาะกับ FPS บนมือถือมากกว่า
 		TeamCheck = true,
-		VisibleCheck = false,
+		VisibleCheck = true,
 		ShowFOV = true,
 		RainbowFOV = true,
-		FOV = 145,
-		Smoothness = 75,
-		TargetPart = "Head",
+		FOV = 120,
+		Smoothness = 55,
+		TargetPart = "Head", -- "Head" | "UpperTorso" | "HumanoidRootPart"
 		Mode = "Smooth",
 	},
 	Hitbox = {
-		Enabled = false,
+		Enabled = false, -- แนะนำให้ปิดใน BloxStrike
 		TeamCheck = true,
-		Size = 8,
-		Transparency = 75,
+		Size = 5,
+		Transparency = 85,
 	},
 }
 
@@ -168,6 +172,8 @@ local ESPContainer = New("Frame", {
 	BackgroundTransparency = 1, ZIndex = 4,
 })
 
+local DropBillboardFolder = New("Folder", {Name = "SpectraDrops", Parent = Gui})
+
 local Holder = New("Frame", {
 	Parent = Gui, AnchorPoint = Vector2.new(.5, .5), Position = UDim2.fromScale(.5, .5),
 	Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, ZIndex = 20,
@@ -191,7 +197,7 @@ local Main = New("Frame", {
 local Sidebar = New("Frame", {Parent = Main, Size = UDim2.new(0, SIDE, 1, 0), BackgroundColor3 = T.Sidebar, BorderSizePixel = 0})
 local LogoArea = New("Frame", {Parent = Sidebar, Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Active = true})
 Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 13), Size = UDim2.fromOffset(108, 16), RichText = true, Font = T.Bold, TextSize = 14, Text = '<font color="#EB2646">SPECTRA</font> UI'})
-Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(108, 12), Font = T.Medium, TextSize = 9, TextColor3 = T.Sub, Text = "MOBILE SAFE"})
+Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(108, 12), Font = T.Medium, TextSize = 9, TextColor3 = T.Sub, Text = "BLOXSTRIKE"})
 
 local TabHolder = New("Frame", {Parent = Sidebar, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 1, -68), BackgroundTransparency = 1})
 local Content = New("Frame", {Parent = Main, Position = UDim2.fromOffset(SIDE, 0), Size = UDim2.new(1, -SIDE, 1, 0), BackgroundTransparency = 1})
@@ -212,7 +218,7 @@ local MinBtn = New("TextButton", {
 
 local Pages = New("Frame", {Parent = Content, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1})
 
---==================== SIMPLE CONTROLS ====================--
+--==================== CONTROLS ====================--
 local Tabs, PagesMap = {}, {}
 local function makePage(name)
 	local p = New("ScrollingFrame", {
@@ -281,7 +287,7 @@ local function addCycle(page, labelText, values, current, onChanged)
 	Label({Parent = row, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, 0, 1, 0), Text = labelText})
 	local valLbl = New("TextLabel", {
 		Parent = row, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0),
-		Size = UDim2.fromOffset(110, 22), BackgroundColor3 = T.Panel,
+		Size = UDim2.fromOffset(118, 22), BackgroundColor3 = T.Panel,
 		TextColor3 = T.Accent, Font = T.Bold, TextSize = 10, Text = values[idx],
 	}, {Corner(5)})
 	row.Activated:Connect(function()
@@ -311,24 +317,25 @@ local pVis = PagesMap["Visuals"]
 addToggle(pVis, "ESP Enabled", State.ESP.Enabled, function(v) State.ESP.Enabled = v end)
 addToggle(pVis, "ESP Box", State.ESP.Box, function(v) State.ESP.Box = v end)
 addToggle(pVis, "ESP Name & Dist", State.ESP.Name, function(v) State.ESP.Name = v end)
-addToggle(pVis, "ESP Held Item", State.ESP.Weapon, function(v) State.ESP.Weapon = v end)
+addToggle(pVis, "ESP Held Weapon", State.ESP.Weapon, function(v) State.ESP.Weapon = v end)
 addToggle(pVis, "ESP Backpack", State.ESP.IncludeBackpack, function(v) State.ESP.IncludeBackpack = v end)
 addToggle(pVis, "Highlight Chams", State.ESP.Chams, function(v) State.ESP.Chams = v end)
+addToggle(pVis, "Bomb / Drop ESP", State.ESP.BombOrDropESP, function(v) State.ESP.BombOrDropESP = v end)
 addToggle(pVis, "Team Check", State.ESP.TeamCheck, function(v) State.ESP.TeamCheck = v end)
 
 -- Combat tab
 local pCom = PagesMap["Combat"]
 addToggle(pCom, "Aimbot Enabled", State.Aimbot.Enabled, function(v) State.Aimbot.Enabled = v end)
-addCycle(pCom, "Aim Trigger", {"Always", "HoldBtn", "WhileTouch"}, State.Aimbot.MobileTrigger, function(v) State.Aimbot.MobileTrigger = v end)
+addCycle(pCom, "Aim Trigger", {"HoldBtn", "WhileTouch", "Always"}, State.Aimbot.MobileTrigger, function(v) State.Aimbot.MobileTrigger = v end)
 addCycle(pCom, "Lock Mode", {"Smooth", "Hard Lock"}, State.Aimbot.Mode, function(v) State.Aimbot.Mode = v end)
-addCycle(pCom, "Target Part", {"Head", "HumanoidRootPart"}, State.Aimbot.TargetPart, function(v) State.Aimbot.TargetPart = v end)
+addCycle(pCom, "Target Part", {"Head", "UpperTorso", "HumanoidRootPart"}, State.Aimbot.TargetPart, function(v) State.Aimbot.TargetPart = v end)
 addToggle(pCom, "Show FOV", State.Aimbot.ShowFOV, function(v) State.Aimbot.ShowFOV = v end)
 addToggle(pCom, "Rainbow FOV", State.Aimbot.RainbowFOV, function(v) State.Aimbot.RainbowFOV = v end)
 addToggle(pCom, "Vis Check", State.Aimbot.VisibleCheck, function(v) State.Aimbot.VisibleCheck = v end)
-addStepSlider(pCom, "FOV Radius", 40, 320, 20, State.Aimbot.FOV, "px", function(v) State.Aimbot.FOV = v end)
+addStepSlider(pCom, "FOV Radius", 40, 300, 20, State.Aimbot.FOV, "px", function(v) State.Aimbot.FOV = v end)
 addStepSlider(pCom, "Smoothness", 10, 100, 15, State.Aimbot.Smoothness, "%", function(v) State.Aimbot.Smoothness = v end)
-addToggle(pCom, "Hitbox Enabled", State.Hitbox.Enabled, function(v) State.Hitbox.Enabled = v end)
-addStepSlider(pCom, "Hitbox Size", 2, 24, 2, State.Hitbox.Size, "st", function(v) State.Hitbox.Size = v end)
+addToggle(pCom, "Hitbox (Risky)", State.Hitbox.Enabled, function(v) State.Hitbox.Enabled = v end)
+addStepSlider(pCom, "Hitbox Size", 2, 16, 1, State.Hitbox.Size, "st", function(v) State.Hitbox.Size = v end)
 
 -- World tab
 local pWor = PagesMap["World"]
@@ -339,6 +346,15 @@ addToggle(pWor, "Global Shadows", Lighting.GlobalShadows, function(v) Lighting.G
 local pCfg = PagesMap["Configs"]
 local centerBtn = New("TextButton", {Parent = pCfg, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = T.Row, TextColor3 = T.White, Font = T.Bold, TextSize = 12, Text = "Center Menu"}, {Corner(6)})
 centerBtn.Activated:Connect(function() Holder.Position = UDim2.fromScale(.5, .5); updateMobileScale() end)
+
+local presetBtn = New("TextButton", {Parent = pCfg, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = T.Accent, TextColor3 = T.White, Font = T.Bold, TextSize = 12, Text = "Apply BloxStrike Safe Preset"}, {Corner(6)})
+presetBtn.Activated:Connect(function()
+	State.Hitbox.Enabled = false
+	State.Aimbot.VisibleCheck = true
+	State.Aimbot.MobileTrigger = "HoldBtn"
+	State.Aimbot.FOV = 120
+	State.Aimbot.Smoothness = 55
+end)
 
 --==================== DRAG & TOGGLE ====================--
 local Visible, Minimized = true, false
@@ -417,14 +433,22 @@ end)
 UserInputService.TouchStarted:Connect(function(_, gp) if not gp then ScreenTouching = true end end)
 UserInputService.TouchEnded:Connect(function() ScreenTouching = false end)
 
---==================== ENGINE ====================--
+--==================== BLOXSTRIKE ENGINE ====================--
 local ESPMap = {}
 local SavedHitboxes = {}
+local DropTags = {}
 
 local function isEnemy(player, teamCheck)
 	if player == LocalPlayer then return false end
 	if teamCheck and LocalPlayer.Team and player.Team and LocalPlayer.Team == player.Team then return false end
 	return true
+end
+
+local function isAliveChar(char)
+	if not char then return false end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart")
+	return hum and root and root:IsA("BasePart") and hum.Health > 0
 end
 
 local function ensureESP(player)
@@ -439,20 +463,73 @@ local function ensureESP(player)
 	return rec
 end
 
+local function updateDropsESP(cam)
+	if not State.ESP.BombOrDropESP then
+		for inst, bb in pairs(DropTags) do
+			if bb then bb.Enabled = false end
+			if not inst.Parent then DropTags[inst] = nil end
+		end
+		return
+	end
+
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			local n = string.lower(obj.Name)
+			local isDrop = string.find(n, "c4", 1, true) or string.find(n, "bomb", 1, true) or string.find(n, "dropped", 1, true)
+			if isDrop and not DropTags[obj] then
+				local bb = New("BillboardGui", {
+					Parent = DropBillboardFolder, Adornee = obj, AlwaysOnTop = true,
+					Size = UDim2.fromOffset(110, 22), StudsOffset = Vector3.new(0, 1.5, 0),
+				})
+				New("TextLabel", {
+					Parent = bb, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+					Font = T.Bold, TextSize = 11, TextColor3 = State.ESP.DropColor,
+					TextStrokeTransparency = .2, Text = string.upper(obj.Name),
+				})
+				DropTags[obj] = bb
+			end
+		end
+	end
+
+	for inst, bb in pairs(DropTags) do
+		if not inst.Parent then
+			if bb then pcall(function() bb:Destroy() end) end
+			DropTags[inst] = nil
+		else
+			local d = (inst.Position - cam.CFrame.Position).Magnitude
+			bb.Enabled = (not State.ESP.LimitDistance) or (d <= State.ESP.MaxDistance)
+		end
+	end
+end
+
+local function isVisible(cam, targetPart, char)
+	local origin = cam.CFrame.Position
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local filter = {}
+	if LocalPlayer.Character then table.insert(filter, LocalPlayer.Character) end
+	if char then table.insert(filter, char) end
+	params.FilterDescendantsInstances = filter
+	return Workspace:Raycast(origin, targetPart.Position - origin, params) == nil
+end
+
 local function getAimTarget(cam, centerPos)
 	local best, bestDist = nil, State.Aimbot.FOV
 	for _, player in ipairs(Players:GetPlayers()) do
 		if isEnemy(player, State.Aimbot.TeamCheck) then
 			local char = player.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if char and hum and hum.Health > 0 then
-				local part = char:FindFirstChild(State.Aimbot.TargetPart) or char:FindFirstChild("HumanoidRootPart")
+			if isAliveChar(char) then
+				local part = char:FindFirstChild(State.Aimbot.TargetPart)
+					or char:FindFirstChild("UpperTorso")
+					or char:FindFirstChild("HumanoidRootPart")
 				if part and part:IsA("BasePart") then
 					local sp, onScreen = cam:WorldToViewportPoint(part.Position)
 					if onScreen then
 						local d = (Vector2.new(sp.X, sp.Y) - centerPos).Magnitude
 						if d <= bestDist then
-							bestDist = d; best = part
+							if (not State.Aimbot.VisibleCheck) or isVisible(cam, part, char) then
+								bestDist = d; best = part
+							end
 						end
 					end
 				end
@@ -470,6 +547,7 @@ local function isAimActive()
 end
 
 local fovHue = 0
+local dropTimer = 0
 RunService.RenderStepped:Connect(function(dt)
 	pcall(function()
 		updateMobileScale()
@@ -496,12 +574,11 @@ RunService.RenderStepped:Connect(function(dt)
 		for _, player in ipairs(Players:GetPlayers()) do
 			local rec = ensureESP(player)
 			local char = player.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			local show = State.ESP.Enabled and char and hum and root and root:IsA("BasePart") and hum.Health > 0 and isEnemy(player, State.ESP.TeamCheck)
+			local show = State.ESP.Enabled and isAliveChar(char) and isEnemy(player, State.ESP.TeamCheck)
 			if not show then
 				rec.Box.Visible = false; rec.Info.Visible = false; rec.Item.Visible = false; rec.Highlight.Enabled = false
 			else
+				local root = char:FindFirstChild("HumanoidRootPart")
 				local dist = (root.Position - cam.CFrame.Position).Magnitude
 				if State.ESP.LimitDistance and dist > State.ESP.MaxDistance then
 					rec.Box.Visible = false; rec.Info.Visible = false; rec.Item.Visible = false; rec.Highlight.Enabled = false
@@ -539,6 +616,12 @@ RunService.RenderStepped:Connect(function(dt)
 					end
 				end
 			end
+		end
+
+		dropTimer += dt
+		if dropTimer >= 1.2 then
+			dropTimer = 0
+			updateDropsESP(cam)
 		end
 
 		if isAimActive() then
