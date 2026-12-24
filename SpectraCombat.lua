@@ -1,7 +1,7 @@
 --[[
 	SPECTRA UI + Combat Suite (LocalScript)
 	วางใน StarterPlayer > StarterPlayerScripts
-	RightShift = ซ่อน/แสดง
+	RightShift หรือปุ่ม SPECTRA มุมจอ = ซ่อน/แสดง
 ]]
 
 local Players          = game:GetService("Players")
@@ -57,6 +57,7 @@ local State = {
 		VisibleCheck = true,
 		HoldRMB = true,
 		ShowFOV = true,
+		RainbowFOV = true,
 		FOV = 140,
 		Smoothness = 22, -- 1..100 (%)
 		TargetPart = "Head", -- "Head" | "HumanoidRootPart"
@@ -200,11 +201,44 @@ local Gui = New("ScreenGui", {
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = PlayerGui,
 })
 
+-- FOV Circle (ล็อกตรงกลางจอ + ไฟรุ้ง)
 local FOVRing = New("Frame", {
-	Name = "FOVRing", Parent = Gui, AnchorPoint = Vector2.new(.5, .5),
-	Position = UDim2.fromScale(.5, .5), Size = UDim2.fromOffset(State.Aimbot.FOV * 2, State.Aimbot.FOV * 2),
+	Name = "FOVRing", Parent = Gui,
+	AnchorPoint = Vector2.new(.5, .5),
+	Position = UDim2.fromScale(.5, .5),
+	Size = UDim2.fromOffset(State.Aimbot.FOV * 2, State.Aimbot.FOV * 2),
 	BackgroundTransparency = 1, Visible = false, ZIndex = 10,
-}, {Corner("full"), Stroke(T.Accent, 1.5, .25)})
+}, {Corner("full")})
+local FOVStroke = Stroke(T.White, 2, .1)
+FOVStroke.Parent = FOVRing
+local FOVRainbow = New("UIGradient", {
+	Parent = FOVStroke,
+	Rotation = 0,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 45, 85)),
+		ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 145, 0)),
+		ColorSequenceKeypoint.new(0.34, Color3.fromRGB(255, 230, 0)),
+		ColorSequenceKeypoint.new(0.51, Color3.fromRGB(45, 225, 120)),
+		ColorSequenceKeypoint.new(0.68, Color3.fromRGB(0, 195, 255)),
+		ColorSequenceKeypoint.new(0.85, Color3.fromRGB(145, 75, 255)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 45, 85)),
+	}),
+})
+
+-- Floating Toggle Button (เปิด/ปิด UI ได้ทั้งบนมือถือและ PC)
+local MobileToggle = New("TextButton", {
+	Name = "MobileToggle", Parent = Gui,
+	Position = UDim2.fromOffset(14, 62),
+	Size = UDim2.fromOffset(92, 32),
+	BackgroundColor3 = T.Sidebar,
+	TextColor3 = T.Text,
+	Font = T.Bold,
+	TextSize = 11,
+	Text = "SPECTRA : ON",
+	AutoButtonColor = false,
+	Active = true,
+	ZIndex = 30,
+}, {Corner(8), Stroke(T.Accent, 1.2, .2)})
 
 local ESPContainer = New("Frame", {
 	Name = "ESPContainer", Parent = Gui, Size = UDim2.fromScale(1, 1),
@@ -212,7 +246,7 @@ local ESPContainer = New("Frame", {
 })
 
 local Holder = New("Frame", {
-	Parent = Gui, AnchorPoint = Vector2.new(.5, 0), Position = UDim2.new(.5, 0, .5, -H / 2),
+	Parent = Gui, AnchorPoint = Vector2.new(.5, .5), Position = UDim2.fromScale(.5, .5),
 	Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, ZIndex = 20,
 })
 local Scale = New("UIScale", {Parent = Holder, Scale = .88})
@@ -545,7 +579,7 @@ end
 local Sidebar = New("Frame", {Parent = Main, Size = UDim2.new(0, SIDE, 1, 0), BackgroundColor3 = T.Sidebar, BorderSizePixel = 0})
 New("Frame", {Parent = Sidebar, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = T.Stroke, BorderSizePixel = 0})
 
-local LogoArea = New("Frame", {Parent = Sidebar, Size = UDim2.new(1, 0, 0, 78), BackgroundTransparency = 1})
+local LogoArea = New("Frame", {Parent = Sidebar, Size = UDim2.new(1, 0, 0, 78), BackgroundTransparency = 1, Active = true})
 local Logo = New("Frame", {
 	Parent = LogoArea, Position = UDim2.fromOffset(14, 16), Size = UDim2.fromOffset(34, 34),
 	BackgroundColor3 = T.White,
@@ -560,7 +594,7 @@ local Highlight = New("Frame", {Parent = TabHolder, Position = UDim2.fromOffset(
 local Indicator = New("Frame", {Parent = TabHolder, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 7), Size = UDim2.fromOffset(3, 20), BackgroundColor3 = T.Accent, BorderSizePixel = 0, ZIndex = 3}, {Corner(2), Stroke(T.Accent, 2, .7)})
 
 local Content = New("Frame", {Parent = Main, Position = UDim2.fromOffset(SIDE, 0), Size = UDim2.new(1, -SIDE, 1, 0), BackgroundTransparency = 1})
-local TopBar = New("Frame", {Parent = Content, Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1})
+local TopBar = New("Frame", {Parent = Content, Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Active = true})
 local Title = Label({Parent = TopBar, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -100, 1, 0), Font = T.Bold, TextSize = 15, Text = ""})
 
 local function TopButton(kind, xOff, hoverColor)
@@ -628,46 +662,71 @@ function Window:AddTab(name, icon)
 end
 
 --==================== DRAG & VISIBILITY ====================--
-local dragging, dragStart, startPos = false, nil, nil
-local function HookDrag(obj)
-	obj.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType.Touch then
-			dragging, dragStart, startPos = true, input.Position, Holder.Position
-			input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+local function MakeDraggable(handle: GuiObject, target: GuiObject)
+	local activeInput: InputObject? = nil
+	local dragStart = Vector3.zero
+	local startPos = target.Position
+
+	handle.InputBegan:Connect(function(input)
+		if activeInput then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			activeInput = input
+			dragStart = input.Position
+			startPos = target.Position
 		end
 	end)
+
+	table.insert(Conns, UserInputService.InputChanged:Connect(function(input)
+		if input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			target.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end))
+
+	table.insert(Conns, UserInputService.InputEnded:Connect(function(input)
+		if input == activeInput then
+			activeInput = nil
+		end
+	end))
 end
-HookDrag(LogoArea); HookDrag(TopBar)
-table.insert(Conns, UserInputService.InputChanged:Connect(function(input)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		local d = input.Position - dragStart
-		Tween(Holder, .14, {Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)}, Enum.EasingStyle.Quad)
-	end
-end))
+
+MakeDraggable(LogoArea, Holder)
+MakeDraggable(TopBar, Holder)
+MakeDraggable(MobileToggle, MobileToggle)
 
 local Visible, Minimized = false, false
 local function SetVisible(v)
 	Visible = v
+	MobileToggle.Text = v and "SPECTRA : ON" or "SPECTRA : OFF"
 	if v then
 		Holder.Visible = true
-		Tween(Scale, .4, {Scale = 1}, Enum.EasingStyle.Back)
-		Tween(Main, .25, {GroupTransparency = 0})
-		Tween(OutlineStroke, .25, {Transparency = 0})
-		for _, s in ipairs(Shadows) do Tween(s[1], .35, {BackgroundTransparency = s[2]}) end
+		Tween(Scale, .35, {Scale = 1}, Enum.EasingStyle.Back)
+		Tween(Main, .22, {GroupTransparency = 0})
+		Tween(OutlineStroke, .22, {Transparency = 0})
+		for _, s in ipairs(Shadows) do Tween(s[1], .3, {BackgroundTransparency = s[2]}) end
 	else
 		ClosePopup()
-		Tween(Scale, .2, {Scale = .9}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		Tween(Main, .2, {GroupTransparency = 1})
-		Tween(OutlineStroke, .2, {Transparency = 1})
-		for _, s in ipairs(Shadows) do Tween(s[1], .2, {BackgroundTransparency = 1}) end
-		task.delay(.22, function() if not Visible then Holder.Visible = false end end)
+		Tween(Scale, .18, {Scale = .9}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		Tween(Main, .18, {GroupTransparency = 1})
+		Tween(OutlineStroke, .18, {Transparency = 1})
+		for _, s in ipairs(Shadows) do Tween(s[1], .18, {BackgroundTransparency = 1}) end
+		task.delay(.2, function() if not Visible then Holder.Visible = false end end)
 	end
 end
+
+MobileToggle.MouseButton1Click:Connect(function()
+	SetVisible(not Visible)
+end)
 
 MinBtn.MouseButton1Click:Connect(function()
 	Minimized = not Minimized
 	ClosePopup()
-	Tween(Holder, .35, {Size = Minimized and UDim2.fromOffset(W, 78) or UDim2.fromOffset(W, H)})
+	Tween(Holder, .3, {Size = Minimized and UDim2.fromOffset(W, 78) or UDim2.fromOffset(W, H)})
 end)
 CloseBtn.MouseButton1Click:Connect(function() SetVisible(false) end)
 
@@ -699,6 +758,7 @@ chamsSec:Toggle("Highlight chams", State.ESP.Chams, {Color = State.ESP.Color, Ca
 local aimSec = Combat:Section("Left", "Aimbot")
 aimSec:Toggle("Enabled", State.Aimbot.Enabled, {Callback = function(v) State.Aimbot.Enabled = v end})
 aimSec:Toggle("Show FOV circle", State.Aimbot.ShowFOV, {Callback = function(v) State.Aimbot.ShowFOV = v end})
+aimSec:Toggle("Rainbow FOV", State.Aimbot.RainbowFOV, {Callback = function(v) State.Aimbot.RainbowFOV = v end})
 aimSec:Toggle("Team check", State.Aimbot.TeamCheck, {Callback = function(v) State.Aimbot.TeamCheck = v end})
 aimSec:Toggle("Visibility check", State.Aimbot.VisibleCheck, {Callback = function(v) State.Aimbot.VisibleCheck = v end})
 aimSec:Toggle("Hold right-click", State.Aimbot.HoldRMB, {Callback = function(v) State.Aimbot.HoldRMB = v end})
@@ -723,7 +783,10 @@ cam:Slider("Field of view", 50, 120, 70, "°", function(v)
 end)
 
 local cfg = Configs:Section("Left", "Window")
-cfg:Button("Show Menu", function() SetVisible(true) end)
+cfg:Button("Center Menu", function()
+	Holder.Position = UDim2.fromScale(.5, .5)
+	SetVisible(true)
+end)
 
 --==================== CORE COMBAT / ESP ENGINE ====================--
 type ESPWidgets = {
@@ -863,7 +926,7 @@ local function isVisible(cam: Camera, targetPart: BasePart, char: Model): boolea
 	return Workspace:Raycast(origin, dir, params) == nil
 end
 
-local function getAimTarget(cam: Camera, mousePos: Vector2): BasePart?
+local function getAimTarget(cam: Camera, centerPos: Vector2): BasePart?
 	local best: BasePart? = nil
 	local bestDist = State.Aimbot.FOV
 	for _, player in ipairs(Players:GetPlayers()) do
@@ -875,7 +938,7 @@ local function getAimTarget(cam: Camera, mousePos: Vector2): BasePart?
 		if not part or not part:IsA("BasePart") then continue end
 		local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
 		if not onScreen then continue end
-		local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+		local dist = (Vector2.new(screenPos.X, screenPos.Y) - centerPos).Magnitude
 		if dist <= bestDist then
 			if State.Aimbot.VisibleCheck and not isVisible(cam, part, char) then continue end
 			bestDist = dist
@@ -885,14 +948,26 @@ local function getAimTarget(cam: Camera, mousePos: Vector2): BasePart?
 	return best
 end
 
-table.insert(Conns, RunService.RenderStepped:Connect(function()
+local fovHue = 0
+table.insert(Conns, RunService.RenderStepped:Connect(function(dt)
 	local cam = Workspace.CurrentCamera
 	if not cam then return end
-	local mousePos = UserInputService:GetMouseLocation()
+	local vp = cam.ViewportSize
+	local centerPos = Vector2.new(vp.X * .5, vp.Y * .5)
 
 	FOVRing.Visible = State.Aimbot.Enabled and State.Aimbot.ShowFOV
-	FOVRing.Position = UDim2.fromOffset(mousePos.X, mousePos.Y)
+	FOVRing.Position = UDim2.fromScale(.5, .5)
 	FOVRing.Size = UDim2.fromOffset(State.Aimbot.FOV * 2, State.Aimbot.FOV * 2)
+	if FOVRing.Visible then
+		if State.Aimbot.RainbowFOV then
+			fovHue = (fovHue + dt * .45) % 1
+			FOVRainbow.Rotation = fovHue * 360
+			FOVStroke.Color = T.White
+		else
+			FOVRainbow.Rotation = 0
+			FOVStroke.Color = State.ESP.Color
+		end
+	end
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		local rec = ensureESP(player)
@@ -950,7 +1025,7 @@ table.insert(Conns, RunService.RenderStepped:Connect(function()
 	if State.Aimbot.Enabled then
 		local active = (not State.Aimbot.HoldRMB) or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 		if active then
-			local target = getAimTarget(cam, mousePos)
+			local target = getAimTarget(cam, centerPos)
 			if target then
 				local cur = cam.CFrame
 				local goal = CFrame.lookAt(cur.Position, target.Position)
