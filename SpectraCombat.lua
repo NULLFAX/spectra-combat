@@ -1,10 +1,8 @@
 --[[
-	SPECTRA UI + BloxStrike Profile (Mobile Compatible)
-	วางใน SpectraCombat.lua หรือ LocalScript
+	SPECTRA UI + BloxStrike Fix (ESP Clamp + FPS Aimbot)
 ]]
 
 local Players          = game:GetService("Players")
-local TweenService     = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService       = game:GetService("RunService")
 local Lighting         = game:GetService("Lighting")
@@ -33,40 +31,35 @@ local T = {
 	ToggleKey = Enum.KeyCode.RightShift,
 }
 local W, H, SIDE = 520, 310, 126
-local Conns = {}
 
---==================== BLOXSTRIKE STATE ====================--
+--==================== STATE ====================--
 local State = {
-	Profile = "BloxStrike",
 	ESP = {
 		Enabled = true,
 		TeamCheck = true,
 		LimitDistance = true,
-		MaxDistance = 400,
+		MaxDistance = 350,
 		Box = true,
 		Name = true,
 		Weapon = true,
-		IncludeBackpack = true,
-		Chams = true,
-		BombOrDropESP = true,
+		Chams = false, -- ปิด default กันจอดำ/ซ้อนในบางรอบ
 		Color = Color3.fromRGB(235, 38, 70),
 		ItemColor = Color3.fromRGB(255, 200, 50),
-		DropColor = Color3.fromRGB(0, 220, 255),
 	},
 	Aimbot = {
-		Enabled = false,
-		MobileTrigger = "HoldBtn", -- เหมาะกับ FPS บนมือถือมากกว่า
+		Enabled = true,
+		MobileTrigger = "Always", -- "Always" | "HoldBtn" | "WhileTouch"
 		TeamCheck = true,
-		VisibleCheck = true,
+		VisibleCheck = false,
 		ShowFOV = true,
 		RainbowFOV = true,
-		FOV = 120,
-		Smoothness = 55,
+		FOV = 160,
+		Smoothness = 85,
 		TargetPart = "Head", -- "Head" | "UpperTorso" | "HumanoidRootPart"
-		Mode = "Smooth",
+		Mode = "Hard Lock", -- "Smooth" | "Hard Lock"
 	},
 	Hitbox = {
-		Enabled = false, -- แนะนำให้ปิดใน BloxStrike
+		Enabled = false,
 		TeamCheck = true,
 		Size = 5,
 		Transparency = 85,
@@ -83,11 +76,7 @@ local function New(class, props, children)
 	if not ok or not obj then return nil end
 	local parent = nil
 	for k, v in pairs(props or {}) do
-		if k == "Parent" then
-			parent = v
-		else
-			pcall(function() obj[k] = v end)
-		end
+		if k == "Parent" then parent = v else pcall(function() obj[k] = v end) end
 	end
 	for _, c in ipairs(children or {}) do
 		if c then pcall(function() c.Parent = obj end) end
@@ -121,19 +110,14 @@ local Old = PlayerGui:FindFirstChild("SpectraUI")
 if Old then pcall(function() Old:Destroy() end) end
 
 local Gui = New("ScreenGui", {
-	Name = "SpectraUI",
-	ResetOnSpawn = false,
-	IgnoreGuiInset = true,
-	DisplayOrder = 999,
-	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	Parent = PlayerGui,
+	Name = "SpectraUI", ResetOnSpawn = false, IgnoreGuiInset = true,
+	DisplayOrder = 999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = PlayerGui,
 })
 if not Gui then return end
 
 local FOVRing = New("Frame", {
-	Name = "FOVRing", Parent = Gui,
-	AnchorPoint = Vector2.new(.5, .5), Position = UDim2.fromScale(.5, .5),
-	Size = UDim2.fromOffset(State.Aimbot.FOV * 2, State.Aimbot.FOV * 2),
+	Name = "FOVRing", Parent = Gui, AnchorPoint = Vector2.new(.5, .5),
+	Position = UDim2.fromScale(.5, .5), Size = UDim2.fromOffset(State.Aimbot.FOV * 2, State.Aimbot.FOV * 2),
 	BackgroundTransparency = 1, Visible = false, ZIndex = 10,
 }, {Corner("full")})
 local FOVStroke = Stroke(T.White, 2.2, .05)
@@ -152,27 +136,21 @@ local FOVRainbow = New("UIGradient", {
 })
 
 local MobileToggle = New("TextButton", {
-	Name = "MobileToggle", Parent = Gui,
-	Position = UDim2.fromOffset(12, 68), Size = UDim2.fromOffset(98, 34),
-	BackgroundColor3 = T.Sidebar, TextColor3 = T.Text,
-	Font = T.Bold, TextSize = 11, Text = "MENU : ON",
-	AutoButtonColor = false, Active = true, ZIndex = 30,
+	Name = "MobileToggle", Parent = Gui, Position = UDim2.fromOffset(12, 68),
+	Size = UDim2.fromOffset(98, 34), BackgroundColor3 = T.Sidebar, TextColor3 = T.Text,
+	Font = T.Bold, TextSize = 11, Text = "MENU : ON", AutoButtonColor = false, Active = true, ZIndex = 30,
 }, {Corner(8), Stroke(T.Accent, 1.4, .1)})
 
 local AimPad = New("TextButton", {
-	Name = "AimPad", Parent = Gui,
-	AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -18, .55, 0),
+	Name = "AimPad", Parent = Gui, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -18, .55, 0),
 	Size = UDim2.fromOffset(68, 68), BackgroundColor3 = T.Sidebar, BackgroundTransparency = .15,
-	TextColor3 = T.Text, Font = T.Bold, TextSize = 11, Text = "AIM\nOFF",
-	AutoButtonColor = false, Active = true, ZIndex = 30,
+	TextColor3 = T.Text, Font = T.Bold, TextSize = 11, Text = "AIM\nOFF", AutoButtonColor = false, Active = true, ZIndex = 30,
 }, {Corner("full"), Stroke(T.Stroke, 2, .1)})
 
 local ESPContainer = New("Frame", {
 	Name = "ESPContainer", Parent = Gui, Size = UDim2.fromScale(1, 1),
 	BackgroundTransparency = 1, ZIndex = 4,
 })
-
-local DropBillboardFolder = New("Folder", {Name = "SpectraDrops", Parent = Gui})
 
 local Holder = New("Frame", {
 	Parent = Gui, AnchorPoint = Vector2.new(.5, .5), Position = UDim2.fromScale(.5, .5),
@@ -184,52 +162,32 @@ local function updateMobileScale()
 	local cam = Workspace.CurrentCamera
 	if not cam or not Scale then return end
 	local vp = cam.ViewportSize
-	local sx = (vp.X - 24) / W
-	local sy = (vp.Y - 24) / H
-	Scale.Scale = math.clamp(math.min(sx, sy, 1), .55, 1)
+	Scale.Scale = math.clamp(math.min((vp.X - 24) / W, (vp.Y - 24) / H, 1), .55, 1)
 end
 updateMobileScale()
 
-local Main = New("Frame", {
-	Parent = Holder, Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.Bg, ZIndex = 1,
-}, {Corner(8), Stroke(T.Stroke, 1, 0)})
-
+local Main = New("Frame", {Parent = Holder, Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.Bg, ZIndex = 1}, {Corner(8), Stroke(T.Stroke, 1, 0)})
 local Sidebar = New("Frame", {Parent = Main, Size = UDim2.new(0, SIDE, 1, 0), BackgroundColor3 = T.Sidebar, BorderSizePixel = 0})
 local LogoArea = New("Frame", {Parent = Sidebar, Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Active = true})
 Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 13), Size = UDim2.fromOffset(108, 16), RichText = true, Font = T.Bold, TextSize = 14, Text = '<font color="#EB2646">SPECTRA</font> UI'})
-Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(108, 12), Font = T.Medium, TextSize = 9, TextColor3 = T.Sub, Text = "BLOXSTRIKE"})
+Label({Parent = LogoArea, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(108, 12), Font = T.Medium, TextSize = 9, TextColor3 = T.Sub, Text = "BLOXSTRIKE FIX"})
 
 local TabHolder = New("Frame", {Parent = Sidebar, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 1, -68), BackgroundTransparency = 1})
 local Content = New("Frame", {Parent = Main, Position = UDim2.fromOffset(SIDE, 0), Size = UDim2.new(1, -SIDE, 1, 0), BackgroundTransparency = 1})
 local TopBar = New("Frame", {Parent = Content, Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Active = true})
 local Title = Label({Parent = TopBar, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -80, 1, 0), Font = T.Bold, TextSize = 14, Text = "Visuals"})
 
-local CloseBtn = New("TextButton", {
-	Parent = TopBar, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0),
-	Size = UDim2.fromOffset(30, 28), BackgroundColor3 = T.Accent, Text = "X",
-	TextColor3 = T.White, Font = T.Bold, TextSize = 13, ZIndex = 10,
-}, {Corner(6)})
-
-local MinBtn = New("TextButton", {
-	Parent = TopBar, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -46, .5, 0),
-	Size = UDim2.fromOffset(30, 28), BackgroundColor3 = T.Row, Text = "-",
-	TextColor3 = T.Text, Font = T.Bold, TextSize = 14, ZIndex = 10,
-}, {Corner(6)})
-
+local CloseBtn = New("TextButton", {Parent = TopBar, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0), Size = UDim2.fromOffset(30, 28), BackgroundColor3 = T.Accent, Text = "X", TextColor3 = T.White, Font = T.Bold, TextSize = 13, ZIndex = 10}, {Corner(6)})
+local MinBtn   = New("TextButton", {Parent = TopBar, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -46, .5, 0), Size = UDim2.fromOffset(30, 28), BackgroundColor3 = T.Row, Text = "-", TextColor3 = T.Text, Font = T.Bold, TextSize = 14, ZIndex = 10}, {Corner(6)})
 local Pages = New("Frame", {Parent = Content, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 1, -40), BackgroundTransparency = 1})
 
 --==================== CONTROLS ====================--
 local Tabs, PagesMap = {}, {}
 local function makePage(name)
 	local p = New("ScrollingFrame", {
-		Parent = Pages, Size = UDim2.fromScale(1, 1), Visible = false,
-		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
-		ScrollBarImageColor3 = T.Accent, CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	}, {
-		New("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}),
-		New("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12)}),
-	})
+		Parent = Pages, Size = UDim2.fromScale(1, 1), Visible = false, BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 3, ScrollBarImageColor3 = T.Accent, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, {New("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}), New("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12)})})
 	PagesMap[name] = p
 	return p
 end
@@ -245,11 +203,7 @@ end
 
 local function addTabButton(name, idx)
 	makePage(name)
-	local b = New("TextButton", {
-		Name = name, Parent = TabHolder, Position = UDim2.fromOffset(6, (idx - 1) * 38),
-		Size = UDim2.new(1, -12, 0, 34), BackgroundColor3 = T.Sidebar,
-		Text = name, Font = T.Medium, TextSize = 12, TextColor3 = T.Sub, AutoButtonColor = false,
-	}, {Corner(6)})
+	local b = New("TextButton", {Name = name, Parent = TabHolder, Position = UDim2.fromOffset(6, (idx - 1) * 38), Size = UDim2.new(1, -12, 0, 34), BackgroundColor3 = T.Sidebar, Text = name, Font = T.Medium, TextSize = 12, TextColor3 = T.Sub, AutoButtonColor = false}, {Corner(6)})
 	b.Activated:Connect(function() selectTab(name) end)
 	table.insert(Tabs, b)
 end
@@ -259,16 +213,9 @@ selectTab("Visuals")
 
 local function addToggle(page, labelText, initial, onChanged)
 	local state = initial and true or false
-	local row = New("TextButton", {
-		Parent = page, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = T.Row,
-		Text = "", AutoButtonColor = false,
-	}, {Corner(6)})
+	local row = New("TextButton", {Parent = page, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = T.Row, Text = "", AutoButtonColor = false}, {Corner(6)})
 	Label({Parent = row, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -80, 1, 0), Text = labelText})
-	local badge = New("TextLabel", {
-		Parent = row, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0),
-		Size = UDim2.fromOffset(52, 22), BackgroundColor3 = state and T.Accent or T.Off,
-		TextColor3 = T.White, Font = T.Bold, TextSize = 10, Text = state and "ON" or "OFF",
-	}, {Corner(5)})
+	local badge = New("TextLabel", {Parent = row, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0), Size = UDim2.fromOffset(52, 22), BackgroundColor3 = state and T.Accent or T.Off, TextColor3 = T.White, Font = T.Bold, TextSize = 10, Text = state and "ON" or "OFF"}, {Corner(5)})
 	row.Activated:Connect(function()
 		state = not state
 		badge.BackgroundColor3 = state and T.Accent or T.Off
@@ -280,16 +227,9 @@ end
 local function addCycle(page, labelText, values, current, onChanged)
 	local idx = 1
 	for i, v in ipairs(values) do if v == current then idx = i end end
-	local row = New("TextButton", {
-		Parent = page, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = T.Row,
-		Text = "", AutoButtonColor = false,
-	}, {Corner(6)})
+	local row = New("TextButton", {Parent = page, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = T.Row, Text = "", AutoButtonColor = false}, {Corner(6)})
 	Label({Parent = row, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, 0, 1, 0), Text = labelText})
-	local valLbl = New("TextLabel", {
-		Parent = row, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0),
-		Size = UDim2.fromOffset(118, 22), BackgroundColor3 = T.Panel,
-		TextColor3 = T.Accent, Font = T.Bold, TextSize = 10, Text = values[idx],
-	}, {Corner(5)})
+	local valLbl = New("TextLabel", {Parent = row, AnchorPoint = Vector2.new(1, .5), Position = UDim2.new(1, -10, .5, 0), Size = UDim2.fromOffset(118, 22), BackgroundColor3 = T.Panel, TextColor3 = T.Accent, Font = T.Bold, TextSize = 10, Text = values[idx]}, {Corner(5)})
 	row.Activated:Connect(function()
 		idx = (idx % #values) + 1
 		valLbl.Text = values[idx]
@@ -312,49 +252,34 @@ local function addStepSlider(page, labelText, minV, maxV, stepV, current, suffix
 	plus.Activated:Connect(function() apply(stepV) end)
 end
 
--- Visuals tab
 local pVis = PagesMap["Visuals"]
 addToggle(pVis, "ESP Enabled", State.ESP.Enabled, function(v) State.ESP.Enabled = v end)
 addToggle(pVis, "ESP Box", State.ESP.Box, function(v) State.ESP.Box = v end)
 addToggle(pVis, "ESP Name & Dist", State.ESP.Name, function(v) State.ESP.Name = v end)
 addToggle(pVis, "ESP Held Weapon", State.ESP.Weapon, function(v) State.ESP.Weapon = v end)
-addToggle(pVis, "ESP Backpack", State.ESP.IncludeBackpack, function(v) State.ESP.IncludeBackpack = v end)
 addToggle(pVis, "Highlight Chams", State.ESP.Chams, function(v) State.ESP.Chams = v end)
-addToggle(pVis, "Bomb / Drop ESP", State.ESP.BombOrDropESP, function(v) State.ESP.BombOrDropESP = v end)
 addToggle(pVis, "Team Check", State.ESP.TeamCheck, function(v) State.ESP.TeamCheck = v end)
 
--- Combat tab
 local pCom = PagesMap["Combat"]
 addToggle(pCom, "Aimbot Enabled", State.Aimbot.Enabled, function(v) State.Aimbot.Enabled = v end)
-addCycle(pCom, "Aim Trigger", {"HoldBtn", "WhileTouch", "Always"}, State.Aimbot.MobileTrigger, function(v) State.Aimbot.MobileTrigger = v end)
-addCycle(pCom, "Lock Mode", {"Smooth", "Hard Lock"}, State.Aimbot.Mode, function(v) State.Aimbot.Mode = v end)
+addCycle(pCom, "Aim Trigger", {"Always", "HoldBtn", "WhileTouch"}, State.Aimbot.MobileTrigger, function(v) State.Aimbot.MobileTrigger = v end)
+addCycle(pCom, "Lock Mode", {"Hard Lock", "Smooth"}, State.Aimbot.Mode, function(v) State.Aimbot.Mode = v end)
 addCycle(pCom, "Target Part", {"Head", "UpperTorso", "HumanoidRootPart"}, State.Aimbot.TargetPart, function(v) State.Aimbot.TargetPart = v end)
 addToggle(pCom, "Show FOV", State.Aimbot.ShowFOV, function(v) State.Aimbot.ShowFOV = v end)
 addToggle(pCom, "Rainbow FOV", State.Aimbot.RainbowFOV, function(v) State.Aimbot.RainbowFOV = v end)
 addToggle(pCom, "Vis Check", State.Aimbot.VisibleCheck, function(v) State.Aimbot.VisibleCheck = v end)
-addStepSlider(pCom, "FOV Radius", 40, 300, 20, State.Aimbot.FOV, "px", function(v) State.Aimbot.FOV = v end)
-addStepSlider(pCom, "Smoothness", 10, 100, 15, State.Aimbot.Smoothness, "%", function(v) State.Aimbot.Smoothness = v end)
+addStepSlider(pCom, "FOV Radius", 40, 320, 20, State.Aimbot.FOV, "px", function(v) State.Aimbot.FOV = v end)
+addStepSlider(pCom, "Smoothness", 15, 100, 15, State.Aimbot.Smoothness, "%", function(v) State.Aimbot.Smoothness = v end)
 addToggle(pCom, "Hitbox (Risky)", State.Hitbox.Enabled, function(v) State.Hitbox.Enabled = v end)
 addStepSlider(pCom, "Hitbox Size", 2, 16, 1, State.Hitbox.Size, "st", function(v) State.Hitbox.Size = v end)
 
--- World tab
 local pWor = PagesMap["World"]
 addStepSlider(pWor, "Time of Day", 0, 24, 2, math.floor(Lighting.ClockTime), "h", function(v) Lighting.ClockTime = v end)
 addToggle(pWor, "Global Shadows", Lighting.GlobalShadows, function(v) Lighting.GlobalShadows = v end)
 
--- Configs tab
 local pCfg = PagesMap["Configs"]
 local centerBtn = New("TextButton", {Parent = pCfg, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = T.Row, TextColor3 = T.White, Font = T.Bold, TextSize = 12, Text = "Center Menu"}, {Corner(6)})
 centerBtn.Activated:Connect(function() Holder.Position = UDim2.fromScale(.5, .5); updateMobileScale() end)
-
-local presetBtn = New("TextButton", {Parent = pCfg, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = T.Accent, TextColor3 = T.White, Font = T.Bold, TextSize = 12, Text = "Apply BloxStrike Safe Preset"}, {Corner(6)})
-presetBtn.Activated:Connect(function()
-	State.Hitbox.Enabled = false
-	State.Aimbot.VisibleCheck = true
-	State.Aimbot.MobileTrigger = "HoldBtn"
-	State.Aimbot.FOV = 120
-	State.Aimbot.Smoothness = 55
-end)
 
 --==================== DRAG & TOGGLE ====================--
 local Visible, Minimized = true, false
@@ -392,10 +317,7 @@ local function makeDraggable(handle, target, onTap)
 			activeInput = nil
 			if wasTap and onTap then
 				local now = os.clock()
-				if now - lastToggleClock > 0.18 then
-					lastToggleClock = now
-					onTap()
-				end
+				if now - lastToggleClock > 0.18 then lastToggleClock = now; onTap() end
 			end
 		end
 	end)
@@ -436,7 +358,6 @@ UserInputService.TouchEnded:Connect(function() ScreenTouching = false end)
 --==================== BLOXSTRIKE ENGINE ====================--
 local ESPMap = {}
 local SavedHitboxes = {}
-local DropTags = {}
 
 local function isEnemy(player, teamCheck)
 	if player == LocalPlayer then return false end
@@ -444,11 +365,15 @@ local function isEnemy(player, teamCheck)
 	return true
 end
 
-local function isAliveChar(char)
-	if not char then return false end
+local function isValidChar(char)
+	if not char or char.Parent ~= Workspace then return false end
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	local root = char:FindFirstChild("HumanoidRootPart")
-	return hum and root and root:IsA("BasePart") and hum.Health > 0
+	local head = char:FindFirstChild("Head")
+	if not hum or not root or not head then return false end
+	if hum.Health <= 0 then return false end
+	if (root.Position - head.Position).Magnitude > 12 then return false end
+	return true
 end
 
 local function ensureESP(player)
@@ -461,45 +386,6 @@ local function ensureESP(player)
 	local rec = {Box = box, Stroke = st, Info = info, Item = item, Highlight = hl}
 	ESPMap[player] = rec
 	return rec
-end
-
-local function updateDropsESP(cam)
-	if not State.ESP.BombOrDropESP then
-		for inst, bb in pairs(DropTags) do
-			if bb then bb.Enabled = false end
-			if not inst.Parent then DropTags[inst] = nil end
-		end
-		return
-	end
-
-	for _, obj in ipairs(Workspace:GetDescendants()) do
-		if obj:IsA("BasePart") then
-			local n = string.lower(obj.Name)
-			local isDrop = string.find(n, "c4", 1, true) or string.find(n, "bomb", 1, true) or string.find(n, "dropped", 1, true)
-			if isDrop and not DropTags[obj] then
-				local bb = New("BillboardGui", {
-					Parent = DropBillboardFolder, Adornee = obj, AlwaysOnTop = true,
-					Size = UDim2.fromOffset(110, 22), StudsOffset = Vector3.new(0, 1.5, 0),
-				})
-				New("TextLabel", {
-					Parent = bb, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-					Font = T.Bold, TextSize = 11, TextColor3 = State.ESP.DropColor,
-					TextStrokeTransparency = .2, Text = string.upper(obj.Name),
-				})
-				DropTags[obj] = bb
-			end
-		end
-	end
-
-	for inst, bb in pairs(DropTags) do
-		if not inst.Parent then
-			if bb then pcall(function() bb:Destroy() end) end
-			DropTags[inst] = nil
-		else
-			local d = (inst.Position - cam.CFrame.Position).Magnitude
-			bb.Enabled = (not State.ESP.LimitDistance) or (d <= State.ESP.MaxDistance)
-		end
-	end
 end
 
 local function isVisible(cam, targetPart, char)
@@ -518,13 +404,13 @@ local function getAimTarget(cam, centerPos)
 	for _, player in ipairs(Players:GetPlayers()) do
 		if isEnemy(player, State.Aimbot.TeamCheck) then
 			local char = player.Character
-			if isAliveChar(char) then
+			if isValidChar(char) then
 				local part = char:FindFirstChild(State.Aimbot.TargetPart)
 					or char:FindFirstChild("UpperTorso")
 					or char:FindFirstChild("HumanoidRootPart")
 				if part and part:IsA("BasePart") then
 					local sp, onScreen = cam:WorldToViewportPoint(part.Position)
-					if onScreen then
+					if onScreen and sp.Z > 0 then
 						local d = (Vector2.new(sp.X, sp.Y) - centerPos).Magnitude
 						if d <= bestDist then
 							if (not State.Aimbot.VisibleCheck) or isVisible(cam, part, char) then
@@ -547,8 +433,7 @@ local function isAimActive()
 end
 
 local fovHue = 0
-local dropTimer = 0
-RunService.RenderStepped:Connect(function(dt)
+local function frameStep(dt)
 	pcall(function()
 		updateMobileScale()
 		local cam = Workspace.CurrentCamera
@@ -574,7 +459,7 @@ RunService.RenderStepped:Connect(function(dt)
 		for _, player in ipairs(Players:GetPlayers()) do
 			local rec = ensureESP(player)
 			local char = player.Character
-			local show = State.ESP.Enabled and isAliveChar(char) and isEnemy(player, State.ESP.TeamCheck)
+			local show = State.ESP.Enabled and isValidChar(char) and isEnemy(player, State.ESP.TeamCheck)
 			if not show then
 				rec.Box.Visible = false; rec.Info.Visible = false; rec.Item.Visible = false; rec.Highlight.Enabled = false
 			else
@@ -589,20 +474,23 @@ RunService.RenderStepped:Connect(function(dt)
 						rec.Highlight.FillColor = State.ESP.Color; rec.Highlight.OutlineColor = State.ESP.Color
 					end
 					local rs, onScreen = cam:WorldToViewportPoint(root.Position)
-					if not onScreen then
+					local topPt, topOk = cam:WorldToViewportPoint((root.CFrame * CFrame.new(0, 3.0, 0)).Position)
+					local botPt, botOk = cam:WorldToViewportPoint((root.CFrame * CFrame.new(0, -3.2, 0)).Position)
+					if not onScreen or rs.Z <= 0 or not topOk or not botOk then
 						rec.Box.Visible = false; rec.Info.Visible = false; rec.Item.Visible = false
 					else
-						local topY = cam:WorldToViewportPoint((root.CFrame * CFrame.new(0, 3.1, 0)).Position).Y
-						local botY = cam:WorldToViewportPoint((root.CFrame * CFrame.new(0, -3.4, 0)).Position).Y
-						local h = math.max(math.abs(topY - botY), 18)
-						local w = h * .58
+						local h = math.clamp(math.abs(topPt.Y - botPt.Y), 16, 420)
+						local w = h * .55
+						local cx = math.clamp(rs.X, 0, vp.X)
+						local cy = math.clamp((topPt.Y + botPt.Y) * .5, 0, vp.Y)
+
 						rec.Box.Visible = State.ESP.Box
-						rec.Box.Position = UDim2.fromOffset(rs.X - w * .5, topY)
+						rec.Box.Position = UDim2.fromOffset(cx - w * .5, cy - h * .5)
 						rec.Box.Size = UDim2.fromOffset(w, h)
 						if rec.Stroke then rec.Stroke.Color = State.ESP.Color end
 
 						rec.Info.Visible = State.ESP.Name
-						rec.Info.Position = UDim2.fromOffset(rs.X - 110, topY - 19)
+						rec.Info.Position = UDim2.fromOffset(cx - 110, cy - h * .5 - 19)
 						rec.Info.Text = string.format("%s [%d]", player.DisplayName, math.floor(dist))
 
 						local held = nil
@@ -610,18 +498,12 @@ RunService.RenderStepped:Connect(function(dt)
 							if child:IsA("Tool") then held = child.Name; break end
 						end
 						rec.Item.Visible = State.ESP.Weapon
-						rec.Item.Position = UDim2.fromOffset(rs.X - 120, botY + 3)
+						rec.Item.Position = UDim2.fromOffset(cx - 120, cy + h * .5 + 3)
 						rec.Item.Text = held and ("[" .. held .. "]") or "[Hands]"
 						rec.Item.TextColor3 = State.ESP.ItemColor
 					end
 				end
 			end
-		end
-
-		dropTimer += dt
-		if dropTimer >= 1.2 then
-			dropTimer = 0
-			updateDropsESP(cam)
 		end
 
 		if isAimActive() then
@@ -632,7 +514,7 @@ RunService.RenderStepped:Connect(function(dt)
 				if State.Aimbot.Mode == "Hard Lock" then
 					cam.CFrame = goal
 				else
-					local alpha = math.clamp((State.Aimbot.Smoothness / 100) * math.min(dt * 60, 2), .08, 1)
+					local alpha = math.clamp((State.Aimbot.Smoothness / 100) * math.min(dt * 60, 2), .15, 1)
 					cam.CFrame = cur:Lerp(goal, alpha)
 				end
 			end
@@ -658,6 +540,13 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end)
+end
+
+local bound = pcall(function()
+	RunService:BindToRenderStep("SpectraBloxStrikeLate", Enum.RenderPriority.Last.Value, frameStep)
 end)
+if not bound then
+	RunService.RenderStepped:Connect(frameStep)
+end
 
 setVisible(true)
