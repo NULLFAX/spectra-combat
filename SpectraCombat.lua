@@ -1,5 +1,5 @@
 --[[
-	SPECTRA UI - Fallen Survival Profile (Fixed Boot)
+	SPECTRA UI - Fallen Survival Profile (Boot-Safe Parent)
 ]]
 
 local Players          = game:GetService("Players")
@@ -7,11 +7,26 @@ local UserInputService = game:GetService("UserInputService")
 local RunService       = game:GetService("RunService")
 local Lighting         = game:GetService("Lighting")
 local Workspace        = game:GetService("Workspace")
+local CoreGui          = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then return end
 local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10)
-if not PlayerGui then return end
+
+local function getUiParent()
+	local ok, hui = pcall(function()
+		return gethui and gethui()
+	end)
+	if ok and hui then return hui end
+	local okCore, core = pcall(function()
+		return CoreGui
+	end)
+	if okCore and core then return core end
+	return PlayerGui
+end
+
+local UiParent = getUiParent()
+if not UiParent then return end
 
 --==================== THEME ====================--
 local T = {
@@ -104,20 +119,28 @@ local function Label(props)
 end
 
 --==================== ROOT UI ====================--
-local Old = PlayerGui:FindFirstChild("SpectraUI")
-if Old then pcall(function() Old:Destroy() end) end
-local OldLoot = PlayerGui:FindFirstChild("SpectraFallenLoot")
-if OldLoot then pcall(function() OldLoot:Destroy() end) end
+local function destroyExisting(parent, name)
+	if not parent then return end
+	pcall(function()
+		local old = parent:FindFirstChild(name)
+		if old then old:Destroy() end
+	end)
+end
+
+destroyExisting(UiParent, "SpectraUI")
+destroyExisting(PlayerGui, "SpectraUI")
+destroyExisting(UiParent, "SpectraFallenLoot")
+destroyExisting(PlayerGui, "SpectraFallenLoot")
 
 local Gui = New("ScreenGui", {
 	Name = "SpectraUI", ResetOnSpawn = false, IgnoreGuiInset = true,
-	DisplayOrder = 999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = PlayerGui,
+	DisplayOrder = 999999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = UiParent,
 })
 if not Gui then return end
 
 local LootGui = New("ScreenGui", {
 	Name = "SpectraFallenLoot", ResetOnSpawn = false, IgnoreGuiInset = true,
-	DisplayOrder = 990, Parent = PlayerGui,
+	DisplayOrder = 999990, Parent = UiParent,
 })
 
 local FOVRing = New("Frame", {
